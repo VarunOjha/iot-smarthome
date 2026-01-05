@@ -1,0 +1,58 @@
+syntax = "proto3";
+package iot;
+option go_package = "github.com/example/iot-smart-home/backend/generated;iotpb";
+
+message DeviceIdentity { string device_id = 1; string kind = 2; string name = 3; }
+message ThermostatState { double temperature = 1; bool heating = 2; }
+message BulbState       { string color = 1; int32 brightness = 2; }
+message PlugState       { bool on = 1; }
+message FanState        { int32 speed = 1; } // 0..3
+
+message DeviceState {
+  string device_id = 1;
+  int64 ts_unix_ms = 2;
+  oneof state {
+    ThermostatState thermostat = 10;
+    BulbState       bulb       = 11;
+    PlugState       plug       = 12;
+    FanState        fan        = 13;
+  }
+}
+
+message Heartbeat { string device_id = 1; int64 ts_unix_ms = 2; }
+message Ack       { string device_id = 1; string ref = 2; }
+
+message ClientMessage {
+  oneof payload {
+    DeviceIdentity hello = 1;
+    DeviceState    telemetry = 2;
+    Heartbeat      heartbeat = 3;
+    Ack            ack = 4;
+  }
+}
+
+message ServerPing { string nonce = 1; }
+message ServerConfig { string json = 1; }
+
+message Command {
+  string device_id = 1;
+  string ref = 2; // server-generated correlation id
+  oneof desired_state {
+    ThermostatState set_thermostat = 10;
+    BulbState       set_bulb       = 11;
+    PlugState       set_plug       = 12;
+    FanState        set_fan        = 13;
+  }
+}
+
+message ServerMessage {
+  oneof payload {
+    Command command = 1;
+    ServerPing ping = 2;
+    ServerConfig config = 3;
+  }
+}
+
+service DeviceSync {
+  rpc Sync (stream ClientMessage) returns (stream ServerMessage);
+}
